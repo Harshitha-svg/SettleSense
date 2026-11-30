@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SettleSense · AI payment reconciliation</title>
+<meta name="description" content="Match gateway payments, bank settlements and ledger entries, then understand every mismatch.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232563ff'/%3E%3Cpath d='M9 17l5 5 9-12' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="grid"></i></div>
+
+<header class="nav glass">
+  <a class="brand" href="#top"><span class="logo"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>SettleSense</a>
+  <nav id="tabs" aria-label="Sections">
+    <a href="#overview" data-tab="overview">Overview</a><a href="#assistant" data-tab="assistant">Assistant</a><a href="#exceptions" data-tab="exceptions">Exceptions</a>
+    <a href="#merchants" data-tab="merchants">Merchants</a><a href="#settlements" data-tab="settlements">Settlements</a><a href="#data" data-tab="data">Data &amp; API</a>
+  </nav>
+  <button class="btn primary sm" id="runBtn">Run pipeline</button>
+</header>
+
+<main id="top">
+  <section id="overview" class="tab">
+  <div class="hero">
+    <div class="hero-copy">
+      <h1>Every rupee, traced from gateway to ledger.</h1>
+      <p class="lede">SettleSense compares payments, bank settlements and accounting entries, finds what doesn&rsquo;t match, and tells you why.</p>
+      <div class="cta"><button class="btn primary" data-go="assistant">Ask the assistant</button><button class="btn" data-go="exceptions">Review exceptions</button></div>
+    </div>
+
+    <aside class="flow glass" id="flow" aria-label="Example reconciliation">
+      <div class="flow-title"><span id="flowTitle">Loading largest mismatch…</span><span class="pill" id="flowCat"></span></div>
+      <div class="flow-row">
+        <div class="node" id="nGw"><small>Gateway expects</small><b>—</b></div>
+        <svg class="wire" viewBox="0 0 60 8" preserveAspectRatio="none"><line x1="0" y1="4" x2="60" y2="4"/><circle r="3" cy="4"><animate attributeName="cx" from="0" to="60" dur="2.2s" repeatCount="indefinite"/></circle></svg>
+        <div class="node" id="nBank"><small>Bank credited</small><b>—</b></div>
+        <svg class="wire" viewBox="0 0 60 8" preserveAspectRatio="none"><line x1="0" y1="4" x2="60" y2="4"/><circle r="3" cy="4"><animate attributeName="cx" from="0" to="60" dur="2.2s" begin="1.1s" repeatCount="indefinite"/></circle></svg>
+        <div class="node" id="nLed"><small>Ledger books</small><b>—</b></div>
+      </div>
+      <div class="flow-diff" id="flowDiff"></div>
+      <p class="flow-why" id="flowWhy"></p>
+    </aside>
+  </div>
+  <div class="sec">
+    <div class="kpis" id="kpis"></div>
+    <div class="charts">
+      <div class="glass card"><h2>Daily reconciliation</h2><p class="sub">Share of settlements matched, and rupees still unexplained</p><div class="chart"><canvas id="trendChart"></canvas></div></div>
+      <div class="glass card"><h2>Where the money is stuck</h2><p class="sub">Open exception amount by category</p><div class="chart"><canvas id="catChart"></canvas></div></div>
+    </div>
+  </div>
+  </section>
+
+  <section id="assistant" class="tab sec" hidden>
+    <div class="sec-head"><div><h2>Assistant</h2><p class="sub">Ask in plain English. Numbers come from SQL and rules; the answer shows the query used.</p></div></div>
+      <form class="prompt glass" id="askForm" autocomplete="off">
+        <input id="askInput" type="text" placeholder="Ask about mismatches, merchants or fees…" aria-label="Ask the reconciliation assistant" maxlength="300">
+        <button class="btn primary" type="submit" id="askBtn">Ask</button>
+      </form>
+      <div class="chips" id="chips">
+        <button type="button">Show unresolved mismatches above ₹10,000</button>
+        <button type="button">Which merchants have the most problems?</button>
+        <button type="button">Explain the highest priority exception</button>
+        <button type="button">How is GST charged on fees?</button>
+      </div>
+      <div class="answer glass" id="answer" hidden aria-live="polite"></div>
+  </section>
+
+  <section id="exceptions" class="tab sec" hidden>
+    <div class="sec-head"><div><h2>Exception queue</h2><p class="sub">Ranked by amount impact, anomaly score, severity, merchant history and delay.</p></div></div>
+    <div class="filters glass">
+      <input id="fQ" type="search" placeholder="Search settlement, merchant or ID" aria-label="Search">
+      <select id="fCat" aria-label="Category"><option value="">All categories</option></select>
+      <select id="fPri" aria-label="Priority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+      <select id="fSt" aria-label="Status"><option value="OPEN">Open</option><option value="RESOLVED">Resolved</option><option value="IGNORED">Ignored</option><option value="">All statuses</option></select>
+      <input id="fMin" type="number" min="0" placeholder="Min amount ₹" aria-label="Minimum amount">
+    </div>
+    <div class="glass tablewrap"><table id="excTable"><thead><tr>
+      <th>Priority</th><th>ID</th><th>Merchant</th><th>Category</th><th>Date</th><th class="r">Expected</th><th class="r">Bank</th><th class="r">Difference</th><th>Anomaly</th></tr></thead><tbody></tbody></table></div>
+    <p class="foot" id="excFoot"></p>
+  </section>
+
+  <section id="merchants" class="tab sec" hidden>
+    <div class="sec-head"><div><h2>Merchants</h2><p class="sub">Exception rate is open exceptions divided by settlements.</p></div></div>
+    <div class="glass tablewrap"><table id="merTable"><thead><tr><th>Merchant</th><th>Category</th><th class="r">Transactions</th><th class="r">Settled</th><th class="r">Avg delay</th><th class="r">Open</th><th class="r">At risk</th><th>Exception rate</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="settlements" class="tab sec" hidden>
+    <div class="sec-head"><div><h2>Settlements</h2><p class="sub">One row per merchant per day: gateway vs bank vs ledger.</p></div>
+      <select id="sSt" class="glass sel" aria-label="Settlement status"><option value="">All settlements</option><option value="MATCHED">Matched</option><option value="EXCEPTION">With exception</option></select></div>
+    <div class="glass tablewrap"><table id="setTable"><thead><tr><th>Settlement</th><th>Merchant</th><th>Date</th><th class="r">Txns</th><th class="r">Gross</th><th class="r">Fees + GST</th><th class="r">Refunds</th><th class="r">Expected</th><th class="r">Bank</th><th class="r">Ledger net</th><th>Match</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <p class="foot" id="setFoot"></p>
+  </section>
+
+  <section id="data" class="tab sec" hidden>
+    <div class="sec-head"><div><h2>Data &amp; API</h2><p class="sub">Bring your own CSVs, re-run the engine, or pull tables into Power BI.</p></div></div>
+    <div class="data-grid">
+      <div class="glass card">
+        <h3>Run reconciliation</h3>
+        <p class="sub">Generate fresh synthetic data, or reconcile the CSV files you uploaded.</p>
+        <div class="row"><label>Seed <input id="seed" type="number" value="42" min="1"></label>
+          <button class="btn" id="genBtn">Generate synthetic data</button><button class="btn" id="csvBtn">Reconcile uploaded CSVs</button></div>
+        <h3>Upload CSVs</h3>
+        <div class="uploads">
+          <label class="file">Gateway transactions<input type="file" accept=".csv" data-kind="gateway"></label>
+          <label class="file">Bank statement<input type="file" accept=".csv" data-kind="bank"></label>
+          <label class="file">Accounting records<input type="file" accept=".csv" data-kind="accounting"></label>
+        </div>
+      </div>
+      <div class="glass card">
+        <h3>Export for Power BI</h3>
+        <p class="sub">Each link downloads a table as CSV. Or connect Power BI straight to PostgreSQL.</p>
+        <div class="links" id="exports"></div>
+        <h3>API</h3>
+        <p class="sub">Interactive documentation for every endpoint.</p>
+        <a class="btn" href="/docs" target="_blank" rel="noopener">Open API docs</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">Built on synthetic, Razorpay-inspired data. Not affiliated with or integrated with Razorpay. <span id="llmState"></span></footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer glass" id="drawer" aria-hidden="true" role="dialog" aria-label="Exception details"></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
